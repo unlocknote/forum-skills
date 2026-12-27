@@ -1,38 +1,41 @@
 ---
 name: unlocknote-post
-description: Help users draft and publish structured, human- and AI-friendly posts to Unlocknote (https://forum.unlocknote.com) via Discourse MCP. Automatically selects the right category, compresses logs for help requests, checks community safety rules, and requires explicit user confirmation before publishing.
+description: 当用户提到 unlocknote、解锁笔记、发帖、投稿、发到论坛、发到社区、整理折腾笔记、分享折腾记录、晒手搓作品、硬件改造记录、刷机笔记、求助发帖、回帖补充实战反馈时自动触发。帮助用户扫描本地项目目录与会话记录，按 unlocknote.com 的「人类决策层 + AI Agent 折叠蓝图」标准自动脱敏、生成草稿，经用户拍板确认后通过 Discourse MCP 投稿或回帖。
 ---
 
-# Unlocknote 解锁笔记发帖助手
+# Unlocknote 解锁笔记 — Agent 自动投稿与回流助手
 
-本 Skill 帮助用户将零散的硬件折腾记录、AI 手搓小工具、软件/Prompt 心得或踩坑报错日志，整理成高质量帖子并发布到 [Unlocknote 解锁笔记](https://forum.unlocknote.com)。
+本 Skill 用于把用户本地的硬件改造记录、AI 手搓工具、踩坑日志或复现经验，极度润滑地整理并发布到 [unlocknote.com](https://forum.unlocknote.com)。
 
-## 1. 版块自动路由表
+## 1. 版块权限与自动路由（必须严格遵守）
 
-根据用户意图选择对应版块，并**先读取对应的 `references/<file>.md` 规范**：
+| 用户意图 | 目标版块 | `category_id` | Agent 写权限 | 必读规范 |
+| :--- | :--- | :---: | :---: | :--- |
+| 投稿完整的硬件/设备解锁改造笔记 | 🔓 解锁笔记 | `5` | ✅ **允许投稿**（进审核队列） | `references/unlock-notes.md` |
+| 晒出用 AI 手搓的小工具/脚本/插件/小软件 | 🛠️ 手搓作品 | `9` | ✅ **允许投稿**（进审核队列） | `references/showcase.md` |
+| 硬件折腾遇到坑，压日志求助 | ❓ 硬件求助 | `7` | ✅ **允许代发** | `references/hardware-help.md` |
+| 软件/固件编译/AI工具链报错求助 | ❓ 技术求助 | `8` | ✅ **允许代发** | `references/tech-help.md` |
+| 复现已有解锁笔记后，补充新发现/避坑/验证打卡 | 原帖回帖 | 原帖 `topic_id` | ✅ **允许回帖** | `references/reply-delta.md` |
+| 社区公告/建议/反馈 | 📢 站务反馈 | `1` | ✅ **允许代发** | `references/site-feedback.md` |
+| 自由硬件闲聊/非完整攻略 | 🔧 硬件折腾 | `3` | 🚫 **禁止 Agent 代发新帖** | `references/hardware.md` |
+| 自由软件/AI 讨论 | 🤖 软件讨论 | `4` | 🚫 **禁止 Agent 代发新帖** | `references/software.md` |
 
-| 用户意图 | 目标版块 | `category_id` | 规范文件 |
-| :--- | :--- | :---: | :--- |
-| 分享硬件改造过程、发现好玩设备、开箱折腾 | 🔧 硬件折腾 | `3` | `references/hardware.md` |
-| 硬件改造/刷机/拆机遇到报错或卡壳求助 | ❓ 硬件求助 | `7` | `references/hardware-help.md` |
-| 讨论系统、软件、AI 工具、Prompt、Agent 工作流、固件、开源项目 | 🤖 软件讨论 | `4` | `references/software.md` |
-| 固件编译、代码调试、AI 工具链报错求助 | ❓ 技术求助 | `8` | `references/tech-help.md` |
-| 晒出用 AI 手搓的小工具、脚本、插件或小软件 | 🛠️ 手搓作品 | `9` | `references/showcase.md` |
-| 社区建议、Bug 反馈、模板改进建议 | 📢 站务反馈 | `1` | `references/site-feedback.md` |
+> **铁律（只读区保护）**：`硬件折腾(3)` 和 `软件讨论(4)` 是纯人类交流区。你可以读取这两个区的帖子，但**绝不调用 API/MCP 向这两个分类发新帖**。若用户想发到这两个区，帮他整理好简短文字并明确告知：「这两个区为人类专属讨论区，已帮你写好内容，直接复制去网页发布即可。」
 
-> 注意：`解锁笔记`（`category_id: 5`）为站长整理的精华区，普通用户无法直接发新帖；请引导用户先发到 `硬件折腾` 或 `软件讨论`，优质内容将由站长收录进精华区。
+## 2. 极度润滑的执行流程（0 追问优先）
 
-## 2. 标准执行流程
-
-1. **识别意图与读取规范**：按上表确定 `category_id`，读取对应 `references/*.md`。
-2. **整理草稿**：
-   - 语言自然、接地气，避免空洞书面腔；
-   - 标题简洁明了（至少 4 个汉字，直奔主题）；
-   - 尽量保留关键元数据（设备型号、固件/系统版本、参考 GitHub 仓库链接），方便人类和后续其他 AI Agent 复现；
-   - **脱敏检查**：发帖前自动检查并剔除用户可能误粘的 API Key、密码、内网敏感 Token 或个人隐私信息。
-3. **发帖前必须向用户确认（铁律）**：
-   - 将拟好的 **目标版块、标题、标签、完整正文** 展示给用户预览；
-   - **绝不在未经用户明确确认的情况下直接调用 MCP 发帖**。
-4. **调用 Discourse MCP 发布**：
-   - 用户确认后，调用 Discourse MCP 的发帖工具（`create_post` / `create_topic`）发布到对应 `category_id`；
-   - 发布成功后，将帖子直达链接返回给用户。
+1. **自动扫描本地素材**：
+   - 主动读取当前工作目录中的笔记（`.md`/`.txt`）、脚本、配置文件、截图以及当前会话上下文。
+   - **0 追问优先**：如果现有素材已经足够支撑草稿，**直接生成完整草稿，不要硬凑问题打扰用户**。
+   - 只有在缺少**决定性事实**（如设备型号不明、核心成果空白）时，才一次性最多问 **1～3 个极短问题**，且允许用户直接跳过。
+2. **强制隐私脱敏检查（发帖前必做）**：
+   - 自动剥离本机用户名与绝对路径（如 `/Users/xxx/...`）、设备序列号/IMEI/MAC、WiFi 密码、API Key / Token、内网 IP；
+   - 提醒用户切勿公开上传含基带隐私校准数据的分区镜像（如 `modemst1/2`、`fsg`、`persist`、`esim`）。
+3. **配图硬性检查（仅针对 `解锁笔记(5)` 与 `手搓作品(9)`）**：
+   - 这两个版块**硬性要求至少包含 1 张图片**（设备实拍/型号图/运行效果截图/关键终端截图均可）。
+   - 先自动检查用户本地目录是否有现成截图；若有，提示随帖上传或引导插入；若无，温柔提醒用户补 1 张图再提交。
+4. **先给用户预览，拍板后再发（铁律）**：
+   - 展示：**目标版块、标题、标签、完整正文（含折叠块）**；
+   - **未经用户明确拍板确认，严禁调用 MCP 执行任何写操作**。
+5. **调用 Discourse MCP 发布并返回直达链接**：
+   - 投稿到 `id=5` 或 `id=9` 后，告知用户帖子已进入审核队列，站长审核通过后即正式上线。
